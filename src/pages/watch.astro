@@ -18,6 +18,18 @@ import Layout from '../layouts/Layout.astro';
     <script is:inline async fetchpriority="high" data-cfasync="false" src="https://brijmohan.org/21/ad9b057368774ef8559d4c511119fe76"></script>
     <div id="container-ad9b057368774ef8559d4c511119fe76"></div>
   </div>
+  <div class="player-ad player-ad-tall" aria-label="ভিডিওর নিচের অতিরিক্ত বিজ্ঞাপন">
+    <script is:inline>
+      atOptions = {
+        'key' : 'de0e236b7c41b3f3539a2d31931d378d',
+        'format' : 'iframe',
+        'height' : 300,
+        'width' : 160,
+        'params' : {}
+      };
+    </script>
+    <script is:inline data-cfasync="false" src="https://brijmohan.org/22/de0e236b7c41b3f3539a2d31931d378d"></script>
+  </div>
   <p id="title" role="alert"></p>
   <div class="grid" id="more"></div>
 </Layout>
@@ -25,6 +37,7 @@ import Layout from '../layouts/Layout.astro';
   #player { background: #000; border-radius: 12px; overflow: hidden; display: flex; flex-direction: column; }
   .player-ad { width: 100%; min-height: 60px; margin: 12px 0 18px; display: flex; justify-content: center; align-items: center; overflow: hidden; }
   .player-ad iframe { max-width: 100%; border: 0; }
+  .player-ad-tall { min-height: 300px; }
   #screen { position: relative; width: 100%; aspect-ratio: 16/9; max-height: 80dvh; }
   #player.tall #screen { aspect-ratio: 9/16; height: 75dvh; width: auto; max-width: 100%; align-self: center; }
   #screen > * { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; object-fit: contain; }
