@@ -1,0 +1,104 @@
+---
+import Layout from '../layouts/Layout.astro';
+---
+<Layout title="ভিডিও | Lumora">
+  <div id="gate" hidden>
+    <div class="box" role="dialog" aria-modal="true" aria-labelledby="gtitle">
+      <h2 id="gtitle">ভিডিও দেখতে বিজ্ঞাপন দেখুন</h2>
+      <p id="count"></p>
+      <progress id="progress" value="0"></progress>
+      <div id="steps" class="stack"></div>
+      <div class="actions"><button id="go" disabled>ভিডিও দেখুন</button><a href="/">বাতিল</a></div>
+    </div>
+  </div>
+  <div id="player"><div id="screen"></div></div>
+  <h1 id="title">লোড হচ্ছে...</h1>
+  <div class="grid" id="more"></div>
+</Layout>
+<style is:global>
+  #player { background: #000; border-radius: 12px; overflow: hidden; display: flex; flex-direction: column; }
+  #screen { position: relative; width: 100%; aspect-ratio: 16/9; max-height: 80dvh; }
+  #player.tall #screen { aspect-ratio: 9/16; height: 75dvh; width: auto; max-width: 100%; align-self: center; }
+  #screen > * { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; object-fit: contain; }
+  #gate { position: fixed; inset: 0; z-index: 20; display: flex; overflow: auto; padding: 18px; background: #05070ff2; }
+  .box { width: 100%; max-width: 420px; margin: auto; padding: 22px; border: 2px solid #8b6cff; border-radius: 24px; background: #11131f; }
+  .box h2 { margin: 0; font-size: 20px; }
+  #progress { width: 100%; accent-color: #9b6cff; margin-bottom: 14px; }
+  .step { display: flex; justify-content: space-between; padding: 18px; border: 2px solid #8b6cff; border-radius: 14px; }
+  .step[aria-disabled="true"] { opacity: .45; pointer-events: none; }
+  .step.done { border-color: #22c55e; color: #22c55e; }
+  .actions { display: flex; align-items: center; gap: 18px; margin-top: 18px; }
+  #go { flex: 1; background: #16a34a; }
+  #go:disabled { opacity: .4; cursor: default; }
+  #title { font-size: 21px; }
+</style>
+<script>
+  import { supabase } from '../lib/supabase.js';
+  import { parseVideo, videoCard } from '../lib/video.js';
+  const $ = (id) => document.getElementById(id);
+  const player = $('player');
+  const setTall = (tall) => player.classList.toggle('tall', tall);
+  const bn = (n) => n.toLocaleString('bn-BD');
+  function gate(links) {
+    return new Promise((resolve) => {
+      let done = 0;
+      const steps = links.map((link, i) => {
+        const a = document.createElement('a');
+        a.className = 'step'; a.href = link; a.target = '_blank';
+        a.rel = 'noopener noreferrer sponsored';
+        a.innerHTML = `<span>বিজ্ঞাপন ${bn(i + 1)}</span><span>দেখুন</span>`;
+        let started = false;
+        a.addEventListener('click', (e) => {
+          if (started) return;
+          if (i !== done) return e.preventDefault();
+          started = true;
+          const end = Date.now() + 5000;
+          const timer = setInterval(() => {
+            const left = Math.ceil((end - Date.now()) / 1000);
+            if (left > 0) return (a.lastChild.textContent = `${bn(left)} সেকেন্ড`);
+            clearInterval(timer); a.lastChild.textContent = '✓ দেখা হয়েছে';
+            a.classList.add('done'); done++; update();
+          }, 250);
+        });
+        return a;
+      });
+      function update() {
+        steps.forEach((s, i) => s.setAttribute('aria-disabled', i > done));
+        $('count').textContent = `${bn(done)}/${bn(links.length)}`;
+        $('progress').value = done / links.length;
+        $('go').disabled = done < links.length;
+      }
+      $('steps').replaceChildren(...steps);
+      $('go').onclick = () => { $('gate').hidden = true; resolve(); };
+      update(); $('gate').hidden = false;
+    });
+  }
+  async function load() {
+    if (!supabase) return ($('title').textContent = 'Supabase কানেক্ট করা হয়নি');
+    const { data = [], error } = await supabase.from('videos').select('*').order('created_at', { ascending: false });
+    if (error) return ($('title').textContent = error.message);
+    const id = new URLSearchParams(location.search).get('v');
+    const v = data.find((x) => x.id === id);
+    const info = v && parseVideo(v.url);
+    if (!info) return ($('title').textContent = 'ভিডিওটি পাওয়া যায়নি');
+    $('title').textContent = v.title; document.title = `${v.title} | Lumora`;
+    $('more').replaceChildren(...data.filter((x) => x.id !== id).slice(0, 12).map(videoCard));
+    setTall(v.shape === 'tall' || (v.shape === 'auto' && !!info.tall));
+    const ads = [v.ad1, v.ad2].filter((x) => /^https?:\/\//i.test(x || ''));
+    if (ads.length) await gate(ads);
+    const el = document.createElement(info.type === 'frame' ? 'iframe' : 'video');
+    $('screen').append(el);
+    if (info.type === 'frame') {
+      el.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen';
+      el.allowFullscreen = true; el.src = info.src; return;
+    }
+    el.controls = true; el.playsInline = true;
+    el.addEventListener('loadedmetadata', () => v.shape === 'auto' && setTall(el.videoHeight > el.videoWidth));
+    el.addEventListener('error', () => ($('title').textContent = `${v.title} (ভিডিওটি চালানো যাচ্ছে না, লিংক দেখুন)`));
+    if (info.type === 'hls' && !el.canPlayType('application/vnd.apple.mpegurl')) {
+      const { default: Hls } = await import('hls.js');
+      const hls = new Hls(); hls.loadSource(info.src); hls.attachMedia(el);
+    } else el.src = info.src;
+  }
+  load();
+</script>
