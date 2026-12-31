@@ -1,0 +1,85 @@
+---
+import Layout from '../layouts/Layout.astro';
+---
+<Layout title="Admin | Lumora">
+  <p id="status" role="status"></p>
+  <form id="login" class="stack">
+    <h2>অ্যাডমিন লগইন</h2>
+    <input name="email" type="email" placeholder="ইমেইল" required />
+    <input name="password" type="password" placeholder="পাসওয়ার্ড" required />
+    <button>লগইন করুন</button>
+  </form>
+  <section id="panel" hidden>
+    <form id="add" class="stack">
+      <h2 id="heading">ভিডিও যোগ করুন</h2>
+      <input name="title" placeholder="ভিডিওর নাম" required />
+      <input name="url" type="url" placeholder="ভিডিও লিংক পেস্ট করুন" required />
+      <input name="ad1" type="url" placeholder="অ্যাড লিংক ১" />
+      <input name="ad2" type="url" placeholder="অ্যাড লিংক ২" />
+      <select name="shape">
+        <option value="auto">আকার: অটো</option><option value="wide">ল্যান্ডস্কেপ</option><option value="tall">ভার্টিকাল</option>
+      </select>
+      <button>সেভ করুন</button>
+    </form>
+    <div id="list"></div>
+    <p><button class="ghost" id="logout">লগআউট</button></p>
+  </section>
+</Layout>
+<script>
+  import { supabase } from '../lib/supabase.js';
+  import { parseVideo } from '../lib/video.js';
+  const $ = (id) => document.getElementById(id);
+  const say = (text) => ($('status').textContent = text);
+  const form = $('add'); let editing = null;
+  const button = (text, action) => {
+    const b = document.createElement('button'); b.type = 'button';
+    b.className = 'ghost'; b.textContent = text; b.onclick = action; return b;
+  };
+  function reset() { editing = null; form.reset(); $('heading').textContent = 'ভিডিও যোগ করুন'; }
+  async function list() {
+    const { data, error } = await supabase.from('videos').select('*').order('created_at', { ascending: false });
+    if (error) return say(error.message);
+    $('list').replaceChildren(...data.map((v) => {
+      const row = document.createElement('div'); row.className = 'row';
+      const name = document.createElement('span'); name.textContent = v.title;
+      row.append(name, button('এডিট', () => {
+        editing = v.id;
+        for (const k of ['title', 'url', 'shape', 'ad1', 'ad2']) form.elements[k].value = v[k] || '';
+        $('heading').textContent = 'ভিডিও এডিট করুন'; form.scrollIntoView();
+      }), button('মুছুন', async () => {
+        if (!confirm(`"${v.title}" মুছবেন?`)) return;
+        const { error } = await supabase.from('videos').delete().eq('id', v.id);
+        say(error ? error.message : 'মুছে ফেলা হয়েছে'); reset(); list();
+      }));
+      return row;
+    }));
+  }
+  async function check() {
+    const { data: { session } } = await supabase.auth.getSession(); let ok = false;
+    if (session) {
+      const { data } = await supabase.from('admins').select('user_id').maybeSingle();
+      ok = !!data;
+      if (!ok) { await supabase.auth.signOut(); say('এই অ্যাকাউন্টটি অ্যাডমিন নয়'); }
+    }
+    $('login').hidden = ok; $('panel').hidden = !ok; if (ok) list();
+  }
+  $('login').onsubmit = async (e) => {
+    e.preventDefault();
+    if (!supabase) return say('.env ফাইলে Supabase URL ও key বসান');
+    say('');
+    const { error } = await supabase.auth.signInWithPassword(Object.fromEntries(new FormData(e.target)));
+    if (error) return say('লগইন হয়নি: ' + error.message);
+    e.target.reset(); check();
+  };
+  form.onsubmit = async (e) => {
+    e.preventDefault(); const row = Object.fromEntries(new FormData(form));
+    if (!parseVideo(row.url)) return say('এই লিংকটি সাপোর্ট করে না');
+    if ([row.ad1, row.ad2].some((x) => x && !/^https?:\/\//i.test(x))) return say('অ্যাড লিংক http বা https দিয়ে শুরু হতে হবে');
+    const table = supabase.from('videos');
+    const { error } = editing ? await table.update(row).eq('id', editing) : await table.insert(row);
+    if (error) return say(error.message);
+    say('সেভ হয়েছে'); reset(); list();
+  };
+  $('logout').onclick = async () => { await supabase.auth.signOut(); reset(); say(''); check(); };
+  if (supabase) check();
+</script>
