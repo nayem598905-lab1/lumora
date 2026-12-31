@@ -28,15 +28,68 @@ export function parseVideo(link) {
   return null;
 }
 
+function paintFallback(pic, title) {
+  pic.replaceChildren();
+  pic.style.backgroundImage = 'linear-gradient(135deg,#242044,#111827)';
+  const label = document.createElement('span');
+  label.textContent = title || 'ভিডিও';
+  label.style.cssText = 'display:flex;align-items:center;justify-content:center;text-align:center;width:100%;height:100%;padding:12px;color:#fff;font-weight:600;overflow-wrap:anywhere';
+  pic.append(label);
+}
+
+function setThumbnail(pic, url, title) {
+  const img = document.createElement('img');
+  img.alt = '';
+  img.loading = 'lazy';
+  img.referrerPolicy = 'no-referrer';
+  img.style.cssText = 'width:100%;height:100%;object-fit:cover;display:block';
+  img.onerror = () => paintFallback(pic, title);
+  img.src = url;
+  pic.replaceChildren(img);
+}
+
+function captureVideoFrame(pic, url, title) {
+  const video = document.createElement('video');
+  video.muted = true;
+  video.playsInline = true;
+  video.preload = 'metadata';
+  video.crossOrigin = 'anonymous';
+  video.onloadedmetadata = () => {
+    if (!Number.isFinite(video.duration) || video.duration <= 0) return paintFallback(pic, title);
+    try { video.currentTime = Math.min(1, video.duration / 2); }
+    catch { paintFallback(pic, title); }
+  };
+  video.onseeked = () => {
+    try {
+      const canvas = document.createElement('canvas');
+      canvas.width = 480;
+      canvas.height = Math.round(480 * (video.videoHeight / video.videoWidth || 9 / 16));
+      canvas.getContext('2d').drawImage(video, 0, 0, canvas.width, canvas.height);
+      setThumbnail(pic, canvas.toDataURL('image/jpeg', 0.78), title);
+    } catch { paintFallback(pic, title); }
+    video.removeAttribute('src');
+    video.load();
+  };
+  video.onerror = () => paintFallback(pic, title);
+  video.src = url;
+}
+
 export function videoCard(v) {
   const a = document.createElement('a');
   a.className = 'card';
   a.href = `/watch?v=${v.id}`;
   const pic = document.createElement('div');
   pic.className = 'thumb';
-  const thumb = parseVideo(v.url)?.thumb;
-  if (thumb) pic.style.backgroundImage = `url("${thumb}")`;
-  else pic.textContent = '▶';
+  pic.style.cssText = 'position:relative;overflow:hidden;background:#171525;display:flex;align-items:center;justify-content:center;aspect-ratio:16/9';
+  const info = parseVideo(v.url);
+  const thumb = info?.thumb || (info?.type === 'frame' && info.src.includes('drive.google.com/file/d/')
+    ? `https://drive.google.com/thumbnail?id=${encodeURIComponent(info.src.split('/d/')[1].split('/')[0])}&sz=w640`
+    : info?.type === 'frame' && info.src.includes('player.vimeo.com/video/')
+      ? `https://vumbnail.com/${info.src.split('/video/')[1].split(/[?&]/)[0]}.jpg`
+      : null);
+  if (thumb) setThumbnail(pic, thumb, v.title);
+  else if (info?.type === 'file') captureVideoFrame(pic, info.src, v.title);
+  else paintFallback(pic, v.title);
   a.setAttribute('aria-label', v.title);
   a.append(pic);
   return a;
