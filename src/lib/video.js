@@ -112,18 +112,17 @@ export function videoCard(v) {
   ad.style.cssText = 'width:100%;min-height:60px;display:flex;justify-content:center;align-items:center;overflow:hidden;background:rgba(255,255,255,.035);border:1px solid rgba(148,163,184,.12);border-radius:10px;padding:4px';
   item.append(ad);
 
-  window.atOptions = {
-    key: '9c2e57bda36f237f78c5587c18685a6d',
-    format: 'iframe',
-    height: 60,
-    width: 468,
-    params: {}
-  };
-  const adScript = document.createElement('script');
-  adScript.async = true;
-  adScript.setAttribute('data-cfasync', 'false');
-  adScript.src = 'https://brijmohan.org/22/9c2e57bda36f237f78c5587c18685a6d';
-  ad.append(adScript);
+  // Isolate each ad in its own iframe so the ad network's global
+  // atOptions variable cannot be overwritten by another video card.
+  const adFrame = document.createElement('iframe');
+  adFrame.title = 'বিজ্ঞাপন';
+  adFrame.width = '468';
+  adFrame.height = '60';
+  adFrame.loading = 'lazy';
+  adFrame.referrerPolicy = 'no-referrer-when-downgrade';
+  adFrame.style.cssText = 'display:block;width:100%;max-width:468px;height:60px;border:0;overflow:hidden';
+  adFrame.srcdoc = `<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"></head><body style="margin:0;overflow:hidden"><script>window.atOptions={key:'9c2e57bda36f237f78c5587c18685a6d',format:'iframe',height:60,width:468,params:{}};<\/script><script data-cfasync="false" src="https://brijmohan.org/22/9c2e57bda36f237f78c5587c18685a6d"><\/script></body></html>`;
+  ad.append(adFrame);
 
   return item;
 }
