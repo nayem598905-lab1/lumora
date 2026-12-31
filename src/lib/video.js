@@ -37,8 +37,7 @@ export function videoCard(v) {
   const thumb = parseVideo(v.url)?.thumb;
   if (thumb) pic.style.backgroundImage = `url("${thumb}")`;
   else pic.textContent = '▶';
-  const title = document.createElement('h3');
-  title.textContent = v.title;
-  a.append(pic, title);
+  a.setAttribute('aria-label', v.title);
+  a.append(pic);
   return a;
 }

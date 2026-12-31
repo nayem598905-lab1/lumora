@@ -11,8 +11,10 @@ import Layout from '../layouts/Layout.astro';
       <div class="actions"><button id="go" disabled>ভিডিও দেখুন</button><a href="/">বাতিল</a></div>
     </div>
   </div>
-  <div id="player"><div id="screen"></div></div>
-  <h1 id="title">লোড হচ্ছে...</h1>
+  <div id="player">
+    <div id="screen"></div>
+  </div>
+  <p id="title" role="alert"></p>
   <div class="grid" id="more"></div>
 </Layout>
 <style is:global>
@@ -37,14 +39,19 @@ import Layout from '../layouts/Layout.astro';
   import { parseVideo, videoCard } from '../lib/video.js';
   const $ = (id) => document.getElementById(id);
   const player = $('player');
-  const setTall = (tall) => player.classList.toggle('tall', tall);
+  const setTall = (tall) => {
+    player.classList.toggle('tall', tall);
+  };
+
   const bn = (n) => n.toLocaleString('bn-BD');
   function gate(links) {
     return new Promise((resolve) => {
       let done = 0;
       const steps = links.map((link, i) => {
         const a = document.createElement('a');
-        a.className = 'step'; a.href = link; a.target = '_blank';
+        a.className = 'step';
+        a.href = link;
+        a.target = '_blank';
         a.rel = 'noopener noreferrer sponsored';
         a.innerHTML = `<span>বিজ্ঞাপন ${bn(i + 1)}</span><span>দেখুন</span>`;
         let started = false;
@@ -56,8 +63,11 @@ import Layout from '../layouts/Layout.astro';
           const timer = setInterval(() => {
             const left = Math.ceil((end - Date.now()) / 1000);
             if (left > 0) return (a.lastChild.textContent = `${bn(left)} সেকেন্ড`);
-            clearInterval(timer); a.lastChild.textContent = '✓ দেখা হয়েছে';
-            a.classList.add('done'); done++; update();
+            clearInterval(timer);
+            a.lastChild.textContent = '✓ দেখা হয়েছে';
+            a.classList.add('done');
+            done++;
+            update();
           }, 250);
         });
         return a;
@@ -70,9 +80,11 @@ import Layout from '../layouts/Layout.astro';
       }
       $('steps').replaceChildren(...steps);
       $('go').onclick = () => { $('gate').hidden = true; resolve(); };
-      update(); $('gate').hidden = false;
+      update();
+      $('gate').hidden = false;
     });
   }
+
   async function load() {
     if (!supabase) return ($('title').textContent = 'Supabase কানেক্ট করা হয়নি');
     const { data = [], error } = await supabase.from('videos').select('*').order('created_at', { ascending: false });
@@ -81,24 +93,32 @@ import Layout from '../layouts/Layout.astro';
     const v = data.find((x) => x.id === id);
     const info = v && parseVideo(v.url);
     if (!info) return ($('title').textContent = 'ভিডিওটি পাওয়া যায়নি');
-    $('title').textContent = v.title; document.title = `${v.title} | Lumora`;
+    document.title = `${v.title} | Lumora`;
     $('more').replaceChildren(...data.filter((x) => x.id !== id).slice(0, 12).map(videoCard));
     setTall(v.shape === 'tall' || (v.shape === 'auto' && !!info.tall));
+
     const ads = [v.ad1, v.ad2].filter((x) => /^https?:\/\//i.test(x || ''));
     if (ads.length) await gate(ads);
+
     const el = document.createElement(info.type === 'frame' ? 'iframe' : 'video');
     $('screen').append(el);
     if (info.type === 'frame') {
       el.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen';
-      el.allowFullscreen = true; el.src = info.src; return;
+      el.allowFullscreen = true;
+      el.src = info.src;
+      return;
     }
-    el.controls = true; el.playsInline = true;
+    el.controls = true;
+    el.playsInline = true;
     el.addEventListener('loadedmetadata', () => v.shape === 'auto' && setTall(el.videoHeight > el.videoWidth));
     el.addEventListener('error', () => ($('title').textContent = `${v.title} (ভিডিওটি চালানো যাচ্ছে না, লিংক দেখুন)`));
     if (info.type === 'hls' && !el.canPlayType('application/vnd.apple.mpegurl')) {
       const { default: Hls } = await import('hls.js');
-      const hls = new Hls(); hls.loadSource(info.src); hls.attachMedia(el);
+      const hls = new Hls();
+      hls.loadSource(info.src);
+      hls.attachMedia(el);
     } else el.src = info.src;
   }
+
   load();
 </script>
