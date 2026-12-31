@@ -9,12 +9,6 @@ import Layout from '../layouts/Layout.astro';
     <input name="password" type="password" placeholder="পাসওয়ার্ড" required />
     <button>লগইন করুন</button>
   </form>
-  <form id="signup" class="stack" style="margin-top:24px;max-width:420px">
-    <h2>প্রথম অ্যাডমিন অ্যাকাউন্ট তৈরি</h2>
-    <p>শুধু অনুমোদিত ইমেইল nayem598905@gmail.com দিয়ে অ্যাকাউন্ট তৈরি করা যাবে। ইমেইল যাচাই সম্পন্ন না হওয়া পর্যন্ত লগইন করা যাবে না।</p>
-    <input name="password" type="password" placeholder="নতুন পাসওয়ার্ড (কমপক্ষে ১১ অক্ষর)" minlength="11" autocomplete="new-password" required />
-    <button>অ্যাকাউন্ট তৈরি করুন</button>
-  </form>
   <section id="panel" hidden>
     <form id="add" class="stack">
       <h2 id="heading">ভিডিও যোগ করুন</h2>
@@ -89,26 +83,6 @@ import Layout from '../layouts/Layout.astro';
     $('panel').hidden = !ok;
     if (ok) list();
   }
-  $('signup').onsubmit = async (e) => {
-    e.preventDefault();
-    if (!supabase) return say('Supabase সংযোগ পাওয়া যায়নি');
-    const password = new FormData(e.target).get('password');
-    if (typeof password !== 'string' || password.length < 11) return say('পাসওয়ার্ড কমপক্ষে ১১ অক্ষরের হতে হবে');
-    say('অ্যাকাউন্ট তৈরি হচ্ছে…');
-    const { data, error } = await supabase.auth.signUp({
-      email: 'nayem598905@gmail.com',
-      password,
-      options: { emailRedirectTo: window.location.origin + '/admin' }
-    });
-    if (error) return say('অ্যাকাউন্ট তৈরি হয়নি: ' + error.message);
-    e.target.reset();
-    if (data.session) {
-      say('অ্যাকাউন্ট তৈরি হয়েছে। অ্যাডমিন যাচাই করা হচ্ছে…');
-      await check();
-    } else {
-      say('অ্যাকাউন্ট তৈরি হয়েছে। ইমেইলে পাঠানো verification link খুলে অ্যাকাউন্ট নিশ্চিত করুন, তারপর লগইন করুন।');
-    }
-  };
   $('login').onsubmit = async (e) => {
     e.preventDefault();
     if (!supabase) return say('.env ফাইলে Supabase URL ও key বসান');
