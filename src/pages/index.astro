@@ -1,0 +1,30 @@
+---
+import Layout from '../layouts/Layout.astro';
+---
+<Layout>
+  <form class="search">
+    <input id="q" type="search" placeholder="ভিডিও খুঁজুন..." />
+    <button>Search</button>
+  </form>
+  <div class="grid" id="grid"></div>
+  <div class="empty" id="empty" hidden>
+    <h2>কোনো ভিডিও পাওয়া যায়নি</h2>
+    <p id="msg">অ্যাডমিন ভিডিও যোগ করলে এখানে দেখা যাবে।</p>
+  </div>
+</Layout>
+<script>
+  import { supabase } from '../lib/supabase.js';
+  import { videoCard } from '../lib/video.js';
+  const $ = (id) => document.getElementById(id); let all = [];
+  function show() {
+    const q = $('q').value.trim().toLowerCase();
+    const list = all.filter((v) => v.title.toLowerCase().includes(q));
+    $('grid').replaceChildren(...list.map(videoCard)); $('empty').hidden = list.length > 0;
+  }
+  document.querySelector('.search').addEventListener('submit', (e) => { e.preventDefault(); show(); });
+  $('q').addEventListener('input', show);
+  if (!supabase) { show(); $('msg').textContent = '.env ফাইলে Supabase URL ও key বসান।'; }
+  else supabase.from('videos').select('*').order('created_at', { ascending: false }).then(({ data, error }) => {
+    all = data || []; show(); if (error) $('msg').textContent = error.message;
+  });
+</script>
