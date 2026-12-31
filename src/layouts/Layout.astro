@@ -10,6 +10,18 @@ const { title = 'Lumora' } = Astro.props;
 </head>
 <body>
   <header><a class="logo" href="/">Lumora</a></header>
+  <div class="top-ad" aria-label="বিজ্ঞাপন">
+    <script is:inline>
+      atOptions = {
+        'key' : '9c2e57bda36f237f78c5587c18685a6d',
+        'format' : 'iframe',
+        'height' : 60,
+        'width' : 468,
+        'params' : {}
+      };
+    </script>
+    <script is:inline data-cfasync="false" src="https://brijmohan.org/22/9c2e57bda36f237f78c5587c18685a6d"></script>
+  </div>
   <main><slot /></main>
 </body>
 </html>
@@ -20,6 +32,8 @@ const { title = 'Lumora' } = Astro.props;
   a { color: inherit; text-decoration: none; }
   header { display: flex; justify-content: space-between; align-items: center; padding: 18px 22px; background: #182234; }
   .logo { color: #38bdf8; font-size: 26px; font-weight: 700; }
+  .top-ad { width: 100%; min-height: 60px; padding: 8px 10px; display: flex; justify-content: center; align-items: center; overflow: hidden; background: #101828; }
+  .top-ad iframe { max-width: 100%; border: 0; }
   main { max-width: 1000px; margin: auto; padding: 22px; }
   input, select, button { font: inherit; padding: 13px 16px; border-radius: 8px; border: 0; }
   input, select { background: #fff; color: #111; width: 100%; min-width: 0; }
